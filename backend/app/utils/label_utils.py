@@ -1,12 +1,16 @@
+import os
 from pathlib import Path
+
+from app.utils.file_ops import longpath
 
 
 def parse_label_file(path: Path) -> list[dict]:
     """Returns list of {class_id, x_center, y_center, width, height, raw_tokens}."""
     boxes = []
-    if not path.exists():
+    lp = longpath(path)
+    if not os.path.exists(lp):
         return boxes
-    with open(path, "r", encoding="utf-8") as f:
+    with open(lp, "r", encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:
@@ -38,13 +42,14 @@ def rewrite_label_class_ids(
     """
     drop_classes = drop_classes or set()
     warnings = []
-    if not src_path.exists():
+    src_lp = longpath(src_path)
+    if not os.path.exists(src_lp):
         dst_path.parent.mkdir(parents=True, exist_ok=True)
         dst_path.write_text("", encoding="utf-8")
         return warnings
 
     out_lines = []
-    with open(src_path, "r", encoding="utf-8") as f:
+    with open(src_lp, "r", encoding="utf-8") as f:
         for line_no, line in enumerate(f, start=1):
             stripped = line.rstrip("\n")
             if not stripped.strip():

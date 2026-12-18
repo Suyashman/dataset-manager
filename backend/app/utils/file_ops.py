@@ -69,6 +69,13 @@ def iter_image_files(directory: Path) -> Iterator[Path]:
     yield from files
 
 
+def longpath(path: Path) -> str:
+    """Prepends the \\\\?\\ extended-length prefix so a path beyond Windows' 260-char MAX_PATH
+    still works with plain os/shutil calls instead of raising or silently misbehaving."""
+    s = str(path.resolve())
+    return s if s.startswith("\\\\?\\") else "\\\\?\\" + s
+
+
 def file_size(path: Path) -> int:
     """path.stat().st_size, but safe for paths beyond Windows' 260-char MAX_PATH.
 
@@ -78,16 +85,20 @@ def file_size(path: Path) -> int:
     wherever a size is needed for a path that came from iter_image_files() or a raw directory
     listing, so fixing the listing bug doesn't turn a silent undercount into a crash.
     """
-    s = str(path.resolve())
-    if not s.startswith("\\\\?\\"):
-        s = "\\\\?\\" + s
-    import os as _os
-    return _os.stat(s).st_size
+    return os.stat(longpath(path)).st_size
 
 
 def copy_file_safe(src: Path, dst: Path) -> None:
+    """shutil.copy2, but safe for paths beyond Windows' 260-char MAX_PATH.
+
+    merge_dataset() copies straight from iter_image_files()'s output, which (see above) now
+    surfaces long-path files instead of hiding them -- a plain shutil.copy2 raises on those,
+    which merge_dataset's per-file try/except then silently records as a "skipped" file instead
+    of a visible error. Source datasets with Roboflow's auto-generated '<name>_jpg.rf.<hash>'
+    filenames hit this for real (confirmed: 1,456 of 5,053 files silently dropped from one merge).
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(src, dst)
+    shutil.copy2(longpath(src), longpath(dst))
 
 
 def compute_file_hash(path: Path) -> str:
